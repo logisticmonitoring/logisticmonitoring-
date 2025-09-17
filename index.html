@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sistema con Roles + Seguimiento de Piezas</title>
+<style>
+/* --- TU MISMO CSS --- */
+body{font-family:sans-serif;margin:0;padding:0;background:#f4f4f9;}
+header{background:#2a3d66;color:#fff;padding:1rem;text-align:center;font-size:1.4rem;font-weight:bold;}
+main{padding:1rem;}
+.container{max-width:800px;margin:auto;}
+.card{background:#fff;padding:1rem;margin-bottom:1rem;border-radius:10px;box-shadow:0 2px 5px rgba(0,0,0,.1);}
+label{display:block;margin-top:.5rem;font-weight:bold;}
+input,select,button{padding:.4rem;margin-top:.2rem;width:100%;max-width:400px;}
+button{background:#2a3d66;color:#fff;border:none;border-radius:5px;cursor:pointer;}
+button:hover{background:#1d2b4f;}
+table{width:100%;border-collapse:collapse;margin-top:1rem;}
+th,td{border:1px solid #ccc;padding:.5rem;text-align:left;}
+th{background:#eee;}
+.tag{padding:.2rem .5rem;border-radius:5px;color:#fff;font-size:.8rem;}
+.ok{background:green;}
+.warn{background:orange;}
+.muted{color:#555;font-size:.9rem;}
+nav{display:flex;gap:1rem;margin-bottom:1rem;}
+nav button{flex:1;}
+.download-btn{margin-top:10px;background:#28a745;}
+.download-btn:hover{background:#218838;}
+.hidden{display:none;}
+ul{list-style:none;padding:0;}
+li{margin:5px 0;padding:8px;background:#f9f9f9;display:flex;justify-content:space-between;align-items:center;font-size:14px;border-radius:5px;}
+.delete-btn{background:red;color:white;border:none;padding:5px 8px;border-radius:5px;cursor:pointer;font-size:12px;}
+.delete-btn:hover{background:darkred;}
+.user-info{flex-grow:1;margin-right:10px;}
+</style>
+</head>
+<body>
+<header>📦 Sistema con Roles + Seguimiento de Piezas</header>
+<main class="container">
+
+<!-- LOGIN -->
+<div id="loginContainer" class="card">
+  <h2>Iniciar Sesión</h2>
+  <select id="role">
+    <option value="admin">Administrador</option>
+    <option value="produccion">Producción</option>
+  </select>
+  <input type="text" id="username" placeholder="Usuario" />
+  <input type="password" id="password" placeholder="Contraseña" />
+  <button onclick="login()">Entrar</button>
+  <p id="loginMessage" style="color:red;"></p>
+</div>
+
+<!-- PANEL ADMIN -->
+<div id="adminPanel" class="card hidden">
+  <h2>Panel Administrador</h2>
+  <h3>Registrar Usuario</h3>
+  <input type="text" id="newUser" placeholder="Nuevo Usuario" />
+  <input type="password" id="newPass" placeholder="Nueva Contraseña" />
+  <select id="newRole">
+    <option value="produccion">Producción</option>
+    <option value="admin">Administrador</option>
+  </select>
+  <button onclick="addUser()">Registrar</button>
+
+  <h3>Usuarios Registrados</h3>
+  <ul id="userList"></ul>
+
+  <!-- Estatus de piezas (solo admin) -->
+  <section id="estatusSection" class="card">
+    <h2>Estatus de Piezas</h2>
+    <input type="text" id="buscar" placeholder="🔍 Buscar por número, responsable o área" oninput="renderEstatus(this.value)" />
+    <table>
+      <thead>
+        <!-- 👇 AGREGAMOS LA COLUMNA DE USUARIO -->
+        <tr><th>No. Pieza</th><th>Área</th><th>Estatus</th><th>Responsable</th><th>Usuario</th><th>Fecha/Hora</th></tr>
+      </thead>
+      <tbody id="tablaEstatus"></tbody>
+    </table>
+    <p class="muted">Total piezas: <span id="total">0</span></p>
+    <button class="download-btn" onclick="descargarRegistro()">⬇️ Descargar Registro</button>
+  </section>
+
+  <button onclick="logout()">Cerrar Sesión</button>
+</div>
+
+<!-- PANEL PRODUCCIÓN -->
+<div id="produccionPanel" class="hidden">
+  <div class="card">
+    <h2>Panel Producción</h2>
+    <p>Bienvenido, <span id="prodUser"></span> 👋</p>
+    <button onclick="logout()">Cerrar Sesión</button>
+  </div>
+
+  <nav>
+    <button onclick="mostrar('alta')">➕ Alta de Piezas</button>
+    <button onclick="mostrar('actualizar')">♻️ Actualizar Estatus</button>
+  </nav>
+
+  <!-- Alta de piezas -->
+  <section id="altaSection" class="card">
+    <h2>Alta de Piezas</h2>
+    <form id="formAlta">
+      <label>Número de pieza:</label>
+      <input type="text" id="noPieza" placeholder="Se genera automáticamente si se deja vacío" />
+      <label>Área:</label>
+      <input type="text" id="area" placeholder="Ejemplo: Producción" />
+      <label>Estatus actual:</label>
+      <select id="estatus">
+        <option value="Recibida">Recibida</option>
+        <option value="Liberada">Liberada</option>
+      </select>
+      <label>Responsable:</label>
+      <input type="text" id="responsable" placeholder="Nombre del responsable" />
+      <button type="submit">Guardar</button>
+    </form>
+  </section>
+
+  <!-- Actualizar estatus -->
+  <section id="actualizarSection" class="card" style="display:none;">
+    <h2>Actualizar Estatus</h2>
+    <form id="formActualizar">
+      <label>Número de pieza:</label>
+      <input type="text" id="noPiezaActualizar" required />
+      <label>Área:</label>
+      <input type="text" id="areaActualizar" required />
+      <label>Estatus actual:</label>
+      <select id="estatusActualizar">
+        <option value="Recibida">Recibida</option>
+        <option value="Liberada">Liberada</option>
+      </select>
+      <label>Responsable:</label>
+      <input type="text" id="responsableActualizar" required />
+      <button type="submit">Actualizar</button>
+    </form>
+  </section>
+</div>
+
+</main>
+
+<script>
+// ---- LOGIN ----
+const adminUser="admin", adminPass="1234";
+function getUsers(){return JSON.parse(localStorage.getItem("usuarios"))||[];}
+function saveUsers(users){localStorage.setItem("usuarios",JSON.stringify(users));}
+
+function login(){
+  const role=document.getElementById("role").value;
+  const username=document.getElementById("username").value;
+  const password=document.getElementById("password").value;
+  const loginMessage=document.getElementById("loginMessage");
+
+  const users=getUsers();
+  if(role==="admin"){
+    const found=users.find(u=>u.usuario===username && u.password===password && u.rol==="admin");
+    if((username===adminUser && password===adminPass) || found){
+      document.getElementById("loginContainer").classList.add("hidden");
+      document.getElementById("adminPanel").classList.remove("hidden");
+      renderUsers();
+      renderEstatus();
+    } else {loginMessage.textContent="Usuario o contraseña incorrectos (Admin)";}
+  } else {
+    const user=users.find(u=>u.usuario===username && u.password===password && u.rol==="produccion");
+    if(user){
+      document.getElementById("loginContainer").classList.add("hidden");
+      document.getElementById("produccionPanel").classList.remove("hidden");
+      document.getElementById("prodUser").textContent=username;
+      mostrar("alta");
+    } else {loginMessage.textContent="Usuario o contraseña incorrectos (Producción)";}
+  }
+}
+
+function addUser(){
+  const newUser=document.getElementById("newUser").value.trim();
+  const newPass=document.getElementById("newPass").value.trim();
+  const newRole=document.getElementById("newRole").value;
+  if(newUser && newPass){
+    let users=getUsers();
+    if(users.find(u=>u.usuario===newUser)){alert("El usuario ya existe.");return;}
+    users.push({usuario:newUser,password:newPass,rol:newRole});
+    saveUsers(users);renderUsers();
+    document.getElementById("newUser").value="";
+    document.getElementById("newPass").value="";
+  } else {alert("Debes llenar todos los campos.");}
+}
+
+function deleteUser(username){
+  let users=getUsers();
+  users=users.filter(u=>u.usuario!==username);
+  saveUsers(users);renderUsers();
+}
+
+function renderUsers(){
+  const userList=document.getElementById("userList");
+  userList.innerHTML="";
+  const users=getUsers();
+  users.forEach(u=>{
+    const li=document.createElement("li");
+    const userInfo=document.createElement("span");
+    userInfo.classList.add("user-info");
+    userInfo.textContent=`Usuario: ${u.usuario} | Rol: ${u.rol} | Contraseña: ${u.password}`;
+    const delBtn=document.createElement("button");
+    delBtn.textContent="Eliminar";
+    delBtn.classList.add("delete-btn");
+    delBtn.onclick=()=>deleteUser(u.usuario);
+    li.appendChild(userInfo);
+    li.appendChild(delBtn);
+    userList.appendChild(li);
+  });
+}
+
+function logout(){
+  document.getElementById("loginContainer").classList.remove("hidden");
+  document.getElementById("adminPanel").classList.add("hidden");
+  document.getElementById("produccionPanel").classList.add("hidden");
+  document.getElementById("username").value="";
+  document.getElementById("password").value="";
+  document.getElementById("loginMessage").textContent="";
+}
+
+// ---- PIEZAS ----
+const formAlta=document.getElementById('formAlta');
+const formActualizar=document.getElementById('formActualizar');
+const el={
+  noPieza:document.getElementById('noPieza'),
+  area:document.getElementById('area'),
+  estatus:document.getElementById('estatus'),
+  responsable:document.getElementById('responsable'),
+  tablaEstatus:document.getElementById('tablaEstatus'),
+  total:document.getElementById('total'),
+  estatusSection:document.getElementById('estatusSection')
+};
+
+function cargar(){return JSON.parse(localStorage.getItem('piezas')||'[]');}
+function guardar(piezas){localStorage.setItem('piezas',JSON.stringify(piezas));}
+
+formAlta.onsubmit=e=>{
+  e.preventDefault();
+  let piezas=cargar();
+  let no=el.noPieza.value?el.noPieza.value:(piezas.length?parseInt(piezas[piezas.length-1].no_pieza)+1:1);
+  // 👇 Guardamos también el usuario logueado
+  const reg={no_pieza:no,area:el.area.value,estatus:el.estatus.value,responsable:el.responsable.value,usuario:document.getElementById("prodUser").textContent,fechaHora:new Date().toLocaleString()};
+  piezas.push(reg);guardar(piezas);
+  alert('✅ Pieza guardada');formAlta.reset();
+};
+
+formActualizar.onsubmit=e=>{
+  e.preventDefault();
+  let piezas=cargar();
+  const reg={no_pieza:document.getElementById('noPiezaActualizar').value,area:document.getElementById('areaActualizar').value,estatus:document.getElementById('estatusActualizar').value,responsable:document.getElementById('responsableActualizar').value,usuario:document.getElementById("prodUser").textContent,fechaHora:new Date().toLocaleString()};
+  piezas.push(reg);guardar(piezas);
+  alert('♻️ Estatus actualizado (nuevo registro agregado)');formActualizar.reset();
+};
+
+function renderEstatus(filtro=''){
+  const piezas=cargar();
+  const q=filtro.trim().toLowerCase();
+  const rows=piezas.filter(p=>
+    !q||String(p.no_pieza).toLowerCase().includes(q)||(p.responsable||'').toLowerCase().includes(q)||(p.area||'').toLowerCase().includes(q)
+  ).sort((a,b)=>parseInt(b.no_pieza,10)-parseInt(a.no_pieza,10));
+  el.tablaEstatus.innerHTML=rows.map(p=>{
+    const badge=p.estatus==='Liberada'?'tag ok':'tag warn';
+    return `<tr>
+      <td><strong>${p.no_pieza}</strong></td>
+      <td>${p.area}</td>
+      <td><span class="${badge}">${p.estatus}</span></td>
+      <td>${p.responsable||''}</td>
+      <td>${p.usuario||'---'}</td>
+      <td class="muted">${p.fechaHora}</td>
+    </tr>`;
+  }).join('');
+  el.total.textContent=String(piezas.length);
+}
+
+function mostrar(seccion){
+  document.getElementById('altaSection').style.display='none';
+  document.getElementById('actualizarSection').style.display='none';
+  if(seccion==='alta'){document.getElementById('altaSection').style.display='block';}
+  else if(seccion==='actualizar'){document.getElementById('actualizarSection').style.display='block';}
+}
+
+function descargarRegistro(){
+  const piezas=cargar();
+  if(piezas.length===0){alert("⚠️ No hay registros para descargar");return;}
+  let csv="No. Pieza,Área,Estatus,Responsable,Usuario,Fecha/Hora\n";
+  piezas.forEach(p=>{csv+=`${p.no_pieza},"${p.area}",${p.estatus},"${p.responsable}","${p.usuario||''}",${p.fechaHora}\n`;});
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="registro_piezas.csv";a.click();URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
